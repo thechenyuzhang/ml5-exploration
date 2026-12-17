@@ -20,7 +20,7 @@ function preload() {
 function setup() {
   // Create a canvas with 300 x 300 px
   canvas = createCanvas(300, 300);
-  // Set canvas background to white
+  // Initialize the gray canvas
   // NOTE: For a grayscale images, the pixel value is a single number that represents the brightness of the pixel. The most common pixel format is the byte image, where this number is stored as an 8-bit integer giving a range of possible values from 0 to 255. Typically zero is taken to be black, and 255 is taken to be white.
   background(defaultBackgroundColor);
 
@@ -29,7 +29,6 @@ function setup() {
   ///////////////////// NOTE: work on last
   // Create a clear canvas button
   let button = createButton("Clear Canvas");
-  button.position(7, 370);
   button.mousePressed(clearCanvas);
   // Create 'label' and 'confidence' div to hold results
   label = createDiv("Label: ...");
@@ -42,7 +41,7 @@ function setup() {
  * until the program is stopped
  */
 function draw() {
-  // Set stroke weight to 10
+  // Set stroke weight to 15
   strokeWeight(15);
   // Set stroke color to black
   stroke(0);
@@ -52,30 +51,27 @@ function draw() {
   }
 }
 
-// NOTE: CALLBACK functions
+// Only the most recent drawing may update the result.
+let revision = 0;
+
 function classifyCanvas() {
-  classifier.classify(canvas, gotResult);
+  const request = ++revision;
+  classifier.classify(canvas, (error, results) => {
+    if (request !== revision) return;
+    const best = results && results[0];
+    if (error || !best || !Number.isFinite(best.confidence) || !best.label) {
+      label.html("Label: try another drawing");
+      confidence.html("Confidence: ...");
+      return;
+    }
+    label.html("Label: " + best.label);
+    confidence.html("Confidence: " + nf(best.confidence, 0, 2));
+  });
 }
 
-// A function to run when we get any errors and the results
-function gotResult(error, results) {
-  // Display error in the console
-  if (error) {
-    console.error(error);
-  }
-  // The results are in an array ordered by confidence.
-  console.log(results);
-
-  ////////// NOTE: work on last
-  // Show the first label and confidence
-  label.html("Label: " + results[0].label);
-  // nf - Utility function for formatting numbers into strings.
-  confidence.html("Confidence: " + nf(results[0].confidence, 0, 2)); // Round the confidence to 0.01
-}
-
-////////// NOTE: work on last
-const clearCanvas = () => {
+function clearCanvas() {
+  ++revision;
   background(defaultBackgroundColor);
-  label.html("Label: ");
-  confidence.html("Confidence: ");
-};
+  label.html("Label: ...");
+  confidence.html("Confidence: ...");
+}
